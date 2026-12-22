@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <title>TOAST · Лаборатория хранения</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#experiment">К настройкам эксперимента</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#b9ece1"/><path d="M7.5 10 16 6l8.5 4-8.5 4zM7.5 15.8l8.5 4 8.5-4M7.5 21.3l8.5 4 8.5-4" stroke="#11313a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><strong>Лаборатория TOAST</strong><small>Исследование хранения PostgreSQL</small></span>
+      </div>
+      <div class="theme-control">
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="true" aria-label="Тёмная тема">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path class="moon" d="M20.4 15.2A8.7 8.7 0 0 1 8.8 3.6 8.8 8.8 0 1 0 20.4 15.2Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5m0-14.2-1.5 1.5M6.4 17.6l-1.5 1.5"/></g></svg>
+          <span id="theme-label">Тёмная тема</span>
+        </button>
+      </div>
+      <div class="health" data-state="checking" id="health">
+        <span class="dot" aria-hidden="true"></span>
+        <div role="status"><strong id="health-label">Проверка PostgreSQL</strong><small id="health-note"></small></div>
+        <button id="health-retry" type="button" class="button subtle" hidden>Проверить снова</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="experiment" id="experiment" aria-labelledby="experiment-title">
+      <div class="heading experiment-heading">
+        <div><h1 id="experiment-title" tabindex="-1">Эксперимент</h1><p>Один набор данных для всех способов хранения.</p></div>
+      </div>
+      <form class="settings panel" id="settings" novalidate>
+        <fieldset id="fields">
+          <legend class="sr-only">Исходные данные</legend>
+          <div class="field experiment-name">
+            <label for="experiment-name">Название эксперимента</label>
+            <input id="experiment-name" name="experiment_name" type="text" maxlength="100" placeholder="Например, Сжатие текста при 50% повторяемости">
+          </div>
+          <div class="config-grid">
+            <div class="field"><label for="rows">Количество записей</label><input id="rows" name="rows" type="number" step="1" value="1000" inputmode="numeric" required aria-describedby="rows-info">
+              <div id="rows-info" class="quick" aria-label="Быстрые варианты количества"><button type="button" data-input="rows" data-value="1000">1 тыс.</button><button type="button" data-input="rows" data-value="10000">10 тыс.</button><button type="button" data-input="rows" data-value="100000">100 тыс.</button></div>
+            </div>
+            <div class="field"><label for="value-bytes">Размер значения, байт</label><input id="value-bytes" name="value_bytes" type="number" step="1" value="2048" inputmode="numeric" required aria-describedby="sizes">
+              <div id="sizes" class="quick" aria-label="Быстрые варианты размера"><button type="button" data-input="value-bytes" data-value="1024">1 КиБ</button><button type="button" data-input="value-bytes" data-value="2048">2 КиБ</button><button type="button" data-input="value-bytes" data-value="4096">4 КиБ</button><button type="button" data-input="value-bytes" data-value="8192">8 КиБ</button><button type="button" data-input="value-bytes" data-value="16384">16 КиБ</button><button type="button" data-input="value-bytes" data-value="65536">64 КиБ</button></div>
+            </div>
+            <div class="field"><label for="data-type">Тип данных</label>
+              <select id="data-type" name="data_type" aria-describedby="type-note"><option value="TEXT">TEXT</option><option value="JSONB">JSONB</option><option value="BYTEA">BYTEA</option></select>
+              <p class="input-note" id="type-note">Текстовые значения</p>
+            </div>
+            <div class="field"><label for="repeat-pct">Повторяемость</label>
+              <select id="repeat-pct" name="repeat_pct" aria-describedby="repeat-note"><option value="0">0%</option><option value="2">2%</option><option value="3">3%</option><option value="25">25%</option><option value="35">35%</option><option value="36">36%</option><option value="50" selected>50%</option><option value="75">75%</option><option value="100">100%</option></select>
+              <p class="input-note" id="repeat-note">Доля шаблонной части значения</p>
+            </div>
+          </div>
+          <details class="advanced" id="advanced">
+            <summary><span>Воспроизводимость</span><span id="advanced-summary">10 повторов</span></summary>
+            <div class="advanced-grid">
+              <div class="field"><label for="seed">Начальное число (seed)</label><input id="seed" name="seed" type="number" min="0" value="20261217" step="1" required inputmode="numeric"><p class="input-note">Тот же seed воспроизводит исходные данные.</p></div>
+              <div class="field"><label for="repeats">Повторов на операцию</label><input id="repeats" name="repeats" type="number" value="10" step="1" required inputmode="numeric"><p class="input-note">В результатах показывается медиана.</p></div>
+            </div>
+          </details>
+        </fieldset>
+        <div class="run-row">
+          <div class="estimate"><span>Исходные данные, оценка</span><strong id="volume">1,95 МиБ</strong></div>
+          <p class="warning" id="load-warning" role="status" hidden></p>
+          <button type="submit" class="button primary" id="run-button" disabled><svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="m6 3.8 8 5.2-8 5.2V3.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="run-label">Запустить эксперимент</span></button>
+        </div>
+        <p class="error" id="input-message" role="alert" hidden></p>
+        <div class="progress-view" id="run-progress" hidden>
+          <div class="progress-line"><strong>Эксперимент выполняется</strong><span id="progress-count"></span></div>
+          <progress id="progress-bar" max="25" aria-label="Ход эксперимента"></progress>
+          <div class="stage" role="status" aria-atomic="true"><p><strong id="run-mode">Подготовка</strong><span id="run-operation"></span></p><p id="run-message"></p></div>
+        </div>
+      </form>
+    </section>
+
+    <section class="results" id="results" aria-labelledby="results-title">
+      <div class="heading">
+        <div><h2 id="results-title" tabindex="-1">Результаты</h2><p id="result-context">Физический размер, время операций и вклад Python.</p></div>
+        <div class="result-actions"><button id="result-close" class="button secondary" type="button" hidden><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>Закрыть</button><a class="button secondary" id="csv" hidden download>Скачать CSV</a><a href="#history" class="button secondary" id="result-history" hidden>К истории</a></div>
+      </div>
+      <p class="sr-only" id="announce" role="status"></p>
+      <div class="empty" id="empty"><strong id="empty-title">Нет измерений</strong><p id="empty-note">Запустите эксперимент, чтобы открыть таблицу и графики.</p></div>
+      <div id="result-body" hidden>
+        <p class="result-origin" id="result-origin" hidden></p>
+        <p class="result-warning" id="result-save-warning" role="status" hidden></p>
+        <p class="result-warning" id="stale" role="status" hidden></p>
+        <nav class="result-nav" aria-label="Блоки текущего результата"><a href="#overview">Обзор</a><a href="#storage">Хранение</a><a href="#sql">Операции SQL</a><a href="#zstd">Уровни ZSTD</a></nav>
+        <section class="block" id="overview" aria-labelledby="overview-title">
+          <div class="block-title"><span class="number" aria-hidden="true">01</span><div><h3 id="overview-title">Обзор прогона</h3><p>Минимумы показаны отдельно для каждого показателя.</p></div></div>
+          <dl class="facts panel" id="facts"></dl>
+          <section class="panel table-panel" id="comparison" aria-labelledby="table-title">
+            <div class="table-top"><div><h4 id="table-title">Сравнение конфигураций</h4><p>Выберите столбцы. Строки и их порядок не меняются.</p></div>
+              <label class="picker">Столбцы<select id="table-group"><option value="core">Хранение и операции</option><option value="toast">Сжатие TOAST</option><option value="storage">Хранение</option><option value="sql">Операции SQL</option><option value="python">ZSTD и полное время</option><option value="all">Все показатели</option></select></label>
+            </div>
+            <p class="scroll-hint" id="table-help">Таблицу можно прокручивать по горизонтали. Название режима остаётся слева.</p>
+            <div class="table-wrap" role="region" aria-label="Таблица текущего эксперимента" aria-describedby="table-help" tabindex="0">
+              <table id="result-table"><thead></thead><tbody></tbody></table>
+            </div>
+            <p class="legend-note" id="table-note"></p>
+          </section>
+        </section>
+
+        <section class="block" id="storage" aria-labelledby="storage-title">
+          <div class="block-title"><span class="number" aria-hidden="true">02</span><div><h3 id="storage-title">Хранение и сжатие</h3><p>Размер таблицы на диске и эффективность сжатия значений.</p></div></div>
+          <div class="charts" id="storage-charts"></div>
+        </section>
+
+        <section class="block" id="sql" aria-labelledby="sql-title">
+          <div class="block-title"><span class="number" aria-hidden="true">03</span><div><h3 id="sql-title">Время операций SQL</h3><p>Медиана времени запроса со стороны приложения. У каждого графика своя шкала.</p></div></div>
+          <div class="charts" id="sql-charts"></div>
+        </section>
+
+        <section class="block" id="zstd" aria-labelledby="zstd-title">
+          <div class="block-title"><span class="number" aria-hidden="true">04</span><div><h3 id="zstd-title">Уровни ZSTD 1–22</h3><p>Сжатие и распаковка выполняются в Python. Полное время уже включает их вклад.</p></div></div>
+          <div class="zstd-charts" id="zstd-charts"></div>
+        </section>
+      </div>
+    </section>
+    <section class="history results" id="history" aria-labelledby="history-title">
+      <div class="heading">
+        <div><h2 id="history-title" tabindex="-1">История запусков</h2></div>
+        <button id="history-refresh" class="button secondary" type="button">Обновить список</button>
+      </div>
+      <div class="panel history-panel">
+        <p class="history-status" id="history-status" role="status">Загружаем локальную историю…</p>
+        <p class="result-warning" id="history-warning" role="status" hidden></p>
+        <ul class="history-list" id="history-list" aria-label="Прогоны из курсовой работы" hidden></ul>
+      </div>
+    </section>
+  </main>
+  <noscript><p class="notice">Для эксперимента включите JavaScript в браузере.</p></noscript>
+</body>
+</html>
